@@ -28,6 +28,7 @@ class ScanPanel(QWidget):
     def __init__(self, preferences: Preferences):
         super().__init__()
         self.preferences = preferences
+        self.historical = False
         self.result: ScanResult | None = None
         self.worker: ScanWorker | None = None
         self.layout_box = QVBoxLayout(self)
@@ -99,6 +100,7 @@ class ScanPanel(QWidget):
         elif worker.error:
             self.status.setText(f"Could not scan {worker.error}")
         else:
+            self.historical = False
             self.result = worker.result
             self.status.setText("Scan complete with read errors." if self.result.errors else "Scan complete.")
             self.render_report()
@@ -118,7 +120,7 @@ class ScanPanel(QWidget):
         self.report = frame
         self.layout_box.addWidget(frame)
         binary = self.preferences.binary
-        box.addWidget(label("Last completed scan", "heading"))
+        box.addWidget(label("Saved scan" if self.historical else "Last completed scan", "heading"))
         box.addWidget(path_label(str(result.root), 90))
         box.addWidget(label(result.completed.strftime("%d %b %Y  ·  %H:%M:%S %Z"), "hint"))
         box.addSpacing(4)

@@ -155,6 +155,12 @@ class StoragePage(QWidget):
         else:
             self.up.setEnabled(self.folder != 0)
 
+    def refresh_units(self):
+        last = self.model.rowCount() - 1
+        if last >= 0:
+            self.model.dataChanged.emit(self.model.index(0, 1), self.model.index(last, 1),
+                                        [Qt.DisplayRole])
+
     def update_actions(self):
         self.open.setEnabled(bool(self.table.selectionModel().selectedRows()))
         self.export.setEnabled(bool(self.model.rows))

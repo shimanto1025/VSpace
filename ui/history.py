@@ -117,7 +117,8 @@ class HistoryPage(QWidget):
         def persist():
             self.store.save(scan)
             return self.store.scans()
-        self.submit("Saving scan history", persist, self.set_records, saving=True)
+        self.submit("Saving scan history", persist,
+                    lambda records: self.set_records(records, newest=True), saving=True)
 
     def refresh(self):
         self.submit("Reading scan history", self.store.scans, self.set_records)
@@ -126,14 +127,26 @@ class HistoryPage(QWidget):
     def caption(record):
         return f"#{record.id}   {record.completed:%Y-%m-%d %H:%M:%S %Z}   {record.root}"
 
-    def set_records(self, records):
+    def set_records(self, records, newest=False):
+        selected_id = self.selected.currentData()
+        earlier_id = self.baseline.currentData()
+        previous = self.comparison
         self.records = records
         self.selected.blockSignals(True)
         self.selected.clear()
         for record in records:
-            self.selected.addItem(self.caption(record))
+            self.selected.addItem(self.caption(record), record.id)
+        index = self.selected.findData(selected_id)
+        if not newest and index >= 0:
+            self.selected.setCurrentIndex(index)
         self.selected.blockSignals(False)
         self.update_selection()
+        if not newest and self.selected.currentData() == selected_id:
+            index = self.baseline.findData(earlier_id)
+            if index >= 0:
+                self.baseline.setCurrentIndex(index)
+                if previous is not None:
+                    self.show_comparison(previous)
 
     def clear_comparison(self):
         self.comparison = None
@@ -148,7 +161,9 @@ class HistoryPage(QWidget):
         self.export_button.setEnabled(index >= 0)
         self.baseline.clear()
         while self.trend.count():
-            self.trend.takeAt(0).widget().deleteLater()
+            widget = self.trend.takeAt(0).widget()
+            widget.hide()
+            widget.deleteLater()
         self.trend_frame.setVisible(index >= 0)
         if index < 0:
             self.details.setText("Scan a folder on the Dashboard to save its first snapshot.")
@@ -167,8 +182,12 @@ class HistoryPage(QWidget):
                 bar = QProgressBar()
                 bar.setRange(0, 1000)
                 bar.setValue(round(1000 * record.size / peak))
-                bar.setFormat(f"#{record.id}   {record.completed:%d %b %H:%M}    "
-                              + format_size(record.size, self.preferences.binary))
+                caption = (f"#{record.id}   {record.completed:%d %b %H:%M}    "
+                           + format_size(record.size, self.preferences.binary))
+                bar.setAccessibleName(caption)
+                bar.setTextVisible(False)
+                bar.setFixedHeight(7)
+                self.trend.addWidget(label(caption, "hint"))
                 self.trend.addWidget(bar)
         self.compare_button.setEnabled(bool(self.baseline.count()))
         self.clear_comparison()

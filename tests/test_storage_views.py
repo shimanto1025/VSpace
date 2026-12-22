@@ -77,3 +77,15 @@ def test_browse_completed_scan(window, application, tmp_path, monkeypatch):
     large.export.click()
     with target.open(newline="") as exported:
         assert list(csv.reader(exported))[1:] == [[str(folder / "movie.mp4"), "1048576", "Video"]]
+
+
+def test_changing_units_preserves_selected_file(window, tmp_path):
+    from core.scanner import scan_directory
+
+    (tmp_path / "movie.mp4").write_bytes(bytes(1024**2))
+    window.show_scan(scan_directory(tmp_path))
+    large = window.pages["Large Files"]
+    large.table.selectRow(0)
+    window.settings.units.setCurrentIndex(1)
+    assert large.open.isEnabled()
+    assert large.model.data(large.model.index(0, 1)) == "1.0 MB"

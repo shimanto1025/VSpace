@@ -27,6 +27,17 @@ PAGES = {
 LOGO = Path(__file__).resolve().parents[1] / "assets" / "vspace.svg"
 
 
+class PageStack(QStackedWidget):
+    """Let the scroll area follow the visible page's content height."""
+    def sizeHint(self):
+        page = self.currentWidget()
+        return page.sizeHint() if page else super().sizeHint()
+
+    def minimumSizeHint(self):
+        page = self.currentWidget()
+        return page.minimumSizeHint() if page else super().minimumSizeHint()
+
+
 class MainWindow(QMainWindow):
     def __init__(self, preferences: Preferences | None = None, database_path: Path | None = None):
         super().__init__()
@@ -88,7 +99,8 @@ class MainWindow(QMainWindow):
         self.heading = label("", "pageTitle")
         body.addWidget(self.heading)
         body.addSpacing(4)
-        self.stack = QStackedWidget()
+        self.stack = PageStack()
+        self.stack.currentChanged.connect(self.stack.updateGeometry)
         body.addWidget(self.stack, 1)
         self.dashboard = Dashboard(self.preferences, self.navigate)
         self.settings = SettingsPage(self.preferences)
@@ -105,7 +117,7 @@ class MainWindow(QMainWindow):
         self.pages.update(self.scan_pages)
         self.dashboard.scans.completed.connect(self.show_scan)
         for page in self.scan_pages.values():
-            self.settings.changed.connect(page.refresh)
+            self.settings.changed.connect(page.refresh_units)
         if database_path is None:
             data = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericDataLocation)
             database_path = Path(data) / "VSpace" / "history.sqlite3"
@@ -115,7 +127,7 @@ class MainWindow(QMainWindow):
         self.history.opened.connect(self.open_saved)
         self.history.save_failed.connect(self.dashboard.scans.status.setText)
         self.history.idle.connect(self.finish_close)
-        self.settings.changed.connect(self.history.update_selection)
+        self.settings.changed.connect(lambda: self.history.set_records(self.history.records))
         for page in self.pages.values():
             self.stack.addWidget(page)
         scroll.setWidget(content)
@@ -137,6 +149,7 @@ class MainWindow(QMainWindow):
     def open_saved(self, result):
         panel = self.dashboard.scans
         panel.result = result
+        panel.historical = True
         panel.render_report()
         if panel.worker is None:
             panel.status.setText("Viewing a saved scan.")

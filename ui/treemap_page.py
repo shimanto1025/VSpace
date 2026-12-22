@@ -135,7 +135,7 @@ class TreemapPage(QWidget):
         else:
             self.detail.setText(f"{entry.name} · {kind(entry)} · {self.map.metrics(entry)}")
 
-    def refresh(self):
+    def refresh_units(self):
         if self.map.selected is not None:
             self.activate(self.map.selected)
         self.map.update()

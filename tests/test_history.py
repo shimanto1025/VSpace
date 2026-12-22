@@ -108,3 +108,29 @@ def test_different_roots(tmp_path):
     folder.mkdir()
     with pytest.raises(ValueError, match="same folder"):
         compare(scan_directory(folder), scan_directory(tmp_path))
+
+
+def test_history_selection_survives_navigation_and_unit_change(window, tmp_path):
+    root = tmp_path / "data"
+    root.mkdir()
+    for n in range(3):
+        (root / "data.bin").write_bytes(bytes(n))
+        window.history.save(scan_directory(root))
+        settle(window)
+    history = window.history
+    history.selected.setCurrentIndex(1)
+    chosen = history.selected.currentData()
+    history.compare_button.click()
+    settle(window)
+    comparison = history.comparison
+    assert comparison is not None
+    window.navigate("Settings")
+    window.settings.units.setCurrentIndex(1)
+    window.navigate("Scan History")
+    settle(window)
+    assert history.selected.currentData() == chosen
+    assert history.comparison == comparison
+    history.open_button.click()
+    settle(window)
+    from PySide6.QtWidgets import QLabel
+    assert "Saved scan" in [w.text() for w in window.dashboard.scans.report.findChildren(QLabel)]
