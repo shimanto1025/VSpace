@@ -23,6 +23,7 @@ def path_label(text, width=60):
 
 class ScanPanel(QWidget):
     idle = Signal()
+    completed = Signal(object)
 
     def __init__(self, preferences: Preferences):
         super().__init__()
@@ -101,6 +102,7 @@ class ScanPanel(QWidget):
             self.result = worker.result
             self.status.setText("Scan complete with read errors." if self.result.errors else "Scan complete.")
             self.render_report()
+            self.completed.emit(self.result)
         worker.deleteLater()
         self.idle.emit()
 

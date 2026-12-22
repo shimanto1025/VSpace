@@ -10,6 +10,8 @@ from PySide6.QtWidgets import (
 from app.settings import Preferences
 from ui.dashboard import Dashboard
 from ui.settings_page import SettingsPage
+from ui.storage_views import StoragePage
+from ui.treemap_page import TreemapPage
 from ui.widgets import button, icon, label, panel
 
 PAGES = {
@@ -21,9 +23,6 @@ PAGES = {
     "Settings": "settings",
 }
 UPCOMING = {
-    "Storage Explorer": ("Browse scanned directories", "Folder navigation, search and sorting arrive in Stage 3."),
-    "Treemap": ("Explore a storage map", "Stage 3 adds an interactive map sized by file and folder usage."),
-    "Large Files": ("Find the largest files", "Stage 3 adds file rankings and size filters for completed scans."),
     "Scan History": ("Revisit past scans", "Stage 4 adds saved scans and storage comparisons."),
 }
 LOGO = Path(__file__).resolve().parents[1] / "assets" / "vspace.svg"
@@ -99,6 +98,15 @@ class MainWindow(QMainWindow):
         self.closing_after_scan = False
         self.dashboard.scans.idle.connect(self.finish_close)
         self.pages = {"Dashboard": self.dashboard, "Settings": self.settings}
+        self.scan_pages = {
+            "Storage Explorer": StoragePage(self.preferences),
+            "Treemap": TreemapPage(self.preferences),
+            "Large Files": StoragePage(self.preferences, large=True),
+        }
+        self.pages.update(self.scan_pages)
+        self.dashboard.scans.completed.connect(self.show_scan)
+        for page in self.scan_pages.values():
+            self.settings.changed.connect(page.refresh)
         for title, (heading, description) in UPCOMING.items():
             page = QWidget()
             page_layout = QVBoxLayout(page)
@@ -121,6 +129,17 @@ class MainWindow(QMainWindow):
         self.scroll = scroll
         shell.addWidget(scroll, 1)
         self.navigate("Dashboard")
+
+    def show_scan(self, result):
+        children = {}
+        files = []
+        for index, entry in enumerate(result.entries):
+            if entry.parent is not None:
+                children.setdefault(entry.parent, []).append(index)
+            if not entry.is_directory:
+                files.append(index)
+        for page in self.scan_pages.values():
+            page.set_scan(result, children, files)
 
     def navigate(self, title):
         self.stack.setCurrentWidget(self.pages[title])

@@ -33,4 +33,9 @@ QPushButton#primary { background: #a5e8cd; color: #142d26; border-color: #a5e8cd
 QPushButton#primary:hover { background: #c1f6e1; }
 QProgressBar { background: #30413f; border: none; border-radius: 2px; }
 QProgressBar::chunk { background: #85d9b7; border-radius: 2px; }
+QTableView, QLineEdit, QSpinBox { background: #172128; color: #e9f1ef;
+    border: 1px solid #304048; selection-background-color: #365c51; gridline-color: #2a3840; }
+QLineEdit, QSpinBox { padding: 6px; border-radius: 5px; }
+QHeaderView::section, QTableCornerButton::section { background: #233139;
+    color: #c7d9d4; padding: 6px; border: 1px solid #304048; }
 """
