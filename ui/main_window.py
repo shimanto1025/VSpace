@@ -95,6 +95,9 @@ class MainWindow(QMainWindow):
         self.dashboard = Dashboard(self.preferences, self.navigate)
         self.settings = SettingsPage(self.preferences)
         self.settings.changed.connect(self.dashboard.refresh)
+        self.settings.changed.connect(self.dashboard.scans.render_report)
+        self.closing_after_scan = False
+        self.dashboard.scans.idle.connect(self.finish_close)
         self.pages = {"Dashboard": self.dashboard, "Settings": self.settings}
         for title, (heading, description) in UPCOMING.items():
             page = QWidget()
@@ -126,3 +129,15 @@ class MainWindow(QMainWindow):
         self.crumb.setText(f"Workspace   /   {title}")
         self.scroll.verticalScrollBar().setValue(0)
         self.setWindowTitle(f"VSpace — {title}")
+
+    def closeEvent(self, event):
+        if self.dashboard.scans.worker is not None:
+            self.closing_after_scan = True
+            self.dashboard.scans.cancel_scan()
+            event.ignore()
+        else:
+            super().closeEvent(event)
+
+    def finish_close(self):
+        if self.closing_after_scan:
+            self.close()

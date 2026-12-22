@@ -29,4 +29,8 @@ QScrollBar:vertical { width: 9px; background: #10181e; }
 QScrollBar::handle:vertical { background: #34424a; border-radius: 4px; min-height: 30px; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
 QToolTip { color: #e9f1ef; background: #233139; border: 1px solid #4f646b; }
+QPushButton#primary { background: #a5e8cd; color: #142d26; border-color: #a5e8cd; font-weight: 650; }
+QPushButton#primary:hover { background: #c1f6e1; }
+QProgressBar { background: #30413f; border: none; border-radius: 2px; }
+QProgressBar::chunk { background: #85d9b7; border-radius: 2px; }
 """

@@ -1,30 +1,11 @@
 import pytest
 from PySide6.QtCore import QSettings, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QFileDialog, QPushButton
+from PySide6.QtWidgets import QFileDialog, QPushButton
 
 from app.settings import Preferences
-from app.styles import STYLE
 from app.volume import format_size, read_volume
-from ui.main_window import MainWindow, PAGES, UPCOMING
-
-
-@pytest.fixture(scope="session")
-def application():
-    app = QApplication.instance() or QApplication([])
-    app.setStyle("Fusion")
-    app.setStyleSheet(STYLE)
-    yield app
-
-
-@pytest.fixture
-def window(application, tmp_path):
-    store = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
-    widget = MainWindow(Preferences(store))
-    widget.show()
-    application.processEvents()
-    yield widget
-    widget.close()
+from ui.main_window import PAGES, UPCOMING
 
 
 def test_navigation(window):

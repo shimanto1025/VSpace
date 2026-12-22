@@ -6,7 +6,8 @@ from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from app.settings import Preferences
 from app.volume import format_size, read_volume
-from ui.widgets import button, divider, label, panel
+from ui.scan_panel import ScanPanel
+from ui.widgets import button, label, panel
 
 
 class UsageGauge(QWidget):
@@ -80,19 +81,8 @@ class Dashboard(QWidget):
             box.addWidget(value)
             cards.addWidget(frame, 1)
         layout.addLayout(cards)
-        frame, box = panel()
-        box.addWidget(label("Directory analysis", "heading"))
-        box.addWidget(label("Directory scanning arrives in Stage 2.", "hint"))
-        box.addSpacing(5)
-        box.addWidget(divider())
-        for title, value in [("Scanned files", "—"), ("Scanned directories", "—"),
-                             ("Most recent scan", "No scans yet")]:
-            line = QHBoxLayout()
-            line.addWidget(label(title))
-            line.addStretch()
-            line.addWidget(label(value, "hint"))
-            box.addLayout(line)
-        layout.addWidget(frame)
+        self.scans = ScanPanel(preferences)
+        layout.addWidget(self.scans)
         actions = QHBoxLayout()
         actions.addWidget(button("Volume settings", lambda: navigate("Settings"), "settings"))
         actions.addStretch()
