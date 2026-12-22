@@ -18,7 +18,7 @@ def application():
 @pytest.fixture
 def window(application, tmp_path):
     store = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
-    widget = MainWindow(Preferences(store))
+    widget = MainWindow(Preferences(store), tmp_path / 'history.sqlite3')
     widget.show()
     application.processEvents()
     yield widget

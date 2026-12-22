@@ -1,18 +1,20 @@
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QSize, Qt, QStandardPaths
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QButtonGroup, QHBoxLayout, QMainWindow, QPushButton, QScrollArea,
     QStackedWidget, QVBoxLayout, QWidget,
 )
 
+from app.database import HistoryStore
+from ui.history import HistoryPage
 from app.settings import Preferences
 from ui.dashboard import Dashboard
 from ui.settings_page import SettingsPage
 from ui.storage_views import StoragePage
 from ui.treemap_page import TreemapPage
-from ui.widgets import button, icon, label, panel
+from ui.widgets import icon, label
 
 PAGES = {
     "Dashboard": "dashboard",
@@ -22,14 +24,11 @@ PAGES = {
     "Scan History": "history",
     "Settings": "settings",
 }
-UPCOMING = {
-    "Scan History": ("Revisit past scans", "Stage 4 adds saved scans and storage comparisons."),
-}
 LOGO = Path(__file__).resolve().parents[1] / "assets" / "vspace.svg"
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, preferences: Preferences | None = None):
+    def __init__(self, preferences: Preferences | None = None, database_path: Path | None = None):
         super().__init__()
         self.setWindowTitle("VSpace — Dashboard")
         self.setWindowIcon(QIcon(str(LOGO)))
@@ -107,22 +106,16 @@ class MainWindow(QMainWindow):
         self.dashboard.scans.completed.connect(self.show_scan)
         for page in self.scan_pages.values():
             self.settings.changed.connect(page.refresh)
-        for title, (heading, description) in UPCOMING.items():
-            page = QWidget()
-            page_layout = QVBoxLayout(page)
-            page_layout.setContentsMargins(0, 0, 0, 0)
-            frame, box = panel()
-            marker = label("")
-            marker.setPixmap(icon(PAGES[title], "#a5e8cd").pixmap(32, 32))
-            box.addWidget(marker)
-            box.addWidget(label(heading, "heading"))
-            box.addWidget(label(description, "hint", True))
-            box.addSpacing(10)
-            back = button("Back to dashboard", lambda: self.navigate("Dashboard"), "dashboard")
-            box.addWidget(back, alignment=Qt.AlignmentFlag.AlignLeft)
-            page_layout.addWidget(frame)
-            page_layout.addStretch()
-            self.pages[title] = page
+        if database_path is None:
+            data = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericDataLocation)
+            database_path = Path(data) / "VSpace" / "history.sqlite3"
+        self.history = HistoryPage(HistoryStore(database_path), self.preferences)
+        self.pages["Scan History"] = self.history
+        self.dashboard.scans.completed.connect(self.history.save)
+        self.history.opened.connect(self.open_saved)
+        self.history.save_failed.connect(self.dashboard.scans.status.setText)
+        self.history.idle.connect(self.finish_close)
+        self.settings.changed.connect(self.history.update_selection)
         for page in self.pages.values():
             self.stack.addWidget(page)
         scroll.setWidget(content)
@@ -141,7 +134,18 @@ class MainWindow(QMainWindow):
         for page in self.scan_pages.values():
             page.set_scan(result, children, files)
 
+    def open_saved(self, result):
+        panel = self.dashboard.scans
+        panel.result = result
+        panel.render_report()
+        if panel.worker is None:
+            panel.status.setText("Viewing a saved scan.")
+        self.show_scan(result)
+        self.navigate("Dashboard")
+
     def navigate(self, title):
+        if title == "Scan History":
+            self.history.refresh()
         self.stack.setCurrentWidget(self.pages[title])
         self.buttons[title].setChecked(True)
         self.heading.setText("Storage overview" if title == "Dashboard" else title)
@@ -153,6 +157,9 @@ class MainWindow(QMainWindow):
         if self.dashboard.scans.worker is not None:
             self.closing_after_scan = True
             self.dashboard.scans.cancel_scan()
+            event.ignore()
+        elif self.history.worker is not None:
+            self.closing_after_scan = True
             event.ignore()
         else:
             super().closeEvent(event)

@@ -5,7 +5,7 @@ from PySide6.QtWidgets import QFileDialog, QPushButton
 
 from app.settings import Preferences
 from app.volume import format_size, read_volume
-from ui.main_window import PAGES, UPCOMING
+from ui.main_window import PAGES
 
 
 def test_navigation(window):
@@ -14,9 +14,6 @@ def test_navigation(window):
         QTest.mouseClick(window.buttons[name], Qt.MouseButton.LeftButton)
         assert window.stack.currentWidget() is window.pages[name]
         assert window.buttons[name].isChecked()
-        if name in UPCOMING:
-            window.pages[name].findChild(QPushButton).click()
-            assert window.stack.currentWidget() is window.dashboard
 
 
 def test_refresh_and_preferences(window, tmp_path, monkeypatch):
