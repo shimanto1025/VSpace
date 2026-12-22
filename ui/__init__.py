@@ -1,0 +1,1 @@
+"""VSpace desktop views."""

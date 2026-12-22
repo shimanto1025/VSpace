@@ -1,0 +1,128 @@
+from pathlib import Path
+
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import (
+    QButtonGroup, QHBoxLayout, QMainWindow, QPushButton, QScrollArea,
+    QStackedWidget, QVBoxLayout, QWidget,
+)
+
+from app.settings import Preferences
+from ui.dashboard import Dashboard
+from ui.settings_page import SettingsPage
+from ui.widgets import button, icon, label, panel
+
+PAGES = {
+    "Dashboard": "dashboard",
+    "Storage Explorer": "folder",
+    "Treemap": "map",
+    "Large Files": "files",
+    "Scan History": "history",
+    "Settings": "settings",
+}
+UPCOMING = {
+    "Storage Explorer": ("Browse scanned directories", "Folder navigation, search and sorting arrive in Stage 3."),
+    "Treemap": ("Explore a storage map", "Stage 3 adds an interactive map sized by file and folder usage."),
+    "Large Files": ("Find the largest files", "Stage 3 adds file rankings and size filters for completed scans."),
+    "Scan History": ("Revisit past scans", "Stage 4 adds saved scans and storage comparisons."),
+}
+LOGO = Path(__file__).resolve().parents[1] / "assets" / "vspace.svg"
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, preferences: Preferences | None = None):
+        super().__init__()
+        self.setWindowTitle("VSpace — Dashboard")
+        self.setWindowIcon(QIcon(str(LOGO)))
+        self.resize(1080, 760)
+        self.setMinimumSize(780, 540)
+        self.preferences = preferences if preferences is not None else Preferences()
+        root = QWidget()
+        root.setObjectName("root")
+        self.setCentralWidget(root)
+        shell = QHBoxLayout(root)
+        shell.setSpacing(0)
+        shell.setContentsMargins(0, 0, 0, 0)
+        rail = QWidget()
+        rail.setObjectName("rail")
+        rail.setFixedWidth(204)
+        sidebar = QVBoxLayout(rail)
+        sidebar.setContentsMargins(16, 24, 16, 20)
+        sidebar.setSpacing(5)
+        brand = QHBoxLayout()
+        brand.setSpacing(10)
+        mark = label("")
+        mark.setPixmap(self.windowIcon().pixmap(36, 36))
+        brand.addWidget(mark)
+        brand.addWidget(label("VSpace", "brand"))
+        brand.addStretch()
+        sidebar.addLayout(brand)
+        sidebar.addSpacing(35)
+        sidebar.addWidget(label("WORKSPACE", "section"))
+        sidebar.addSpacing(6)
+        self.buttons = {}
+        self.nav_group = QButtonGroup(self)
+        for title, symbol in PAGES.items():
+            if title == "Settings":
+                sidebar.addStretch()
+            nav = QPushButton(icon(symbol), "  " + title)
+            nav.setIconSize(QSize(18, 18))
+            nav.setObjectName("nav")
+            nav.setAccessibleName(title)
+            nav.setCheckable(True)
+            nav.setCursor(Qt.CursorShape.PointingHandCursor)
+            nav.clicked.connect(lambda checked=False, name=title: self.navigate(name))
+            self.nav_group.addButton(nav)
+            self.buttons[title] = nav
+            sidebar.addWidget(nav)
+        shell.addWidget(rail)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        content = QWidget()
+        content.setObjectName("content")
+        body = QVBoxLayout(content)
+        body.setContentsMargins(30, 22, 30, 24)
+        body.setSpacing(10)
+        self.crumb = label("", "crumb")
+        body.addWidget(self.crumb)
+        self.heading = label("", "pageTitle")
+        body.addWidget(self.heading)
+        body.addSpacing(4)
+        self.stack = QStackedWidget()
+        body.addWidget(self.stack, 1)
+        self.dashboard = Dashboard(self.preferences, self.navigate)
+        self.settings = SettingsPage(self.preferences)
+        self.settings.changed.connect(self.dashboard.refresh)
+        self.pages = {"Dashboard": self.dashboard, "Settings": self.settings}
+        for title, (heading, description) in UPCOMING.items():
+            page = QWidget()
+            page_layout = QVBoxLayout(page)
+            page_layout.setContentsMargins(0, 0, 0, 0)
+            frame, box = panel()
+            marker = label("")
+            marker.setPixmap(icon(PAGES[title], "#a5e8cd").pixmap(32, 32))
+            box.addWidget(marker)
+            box.addWidget(label(heading, "heading"))
+            box.addWidget(label(description, "hint", True))
+            box.addSpacing(10)
+            back = button("Back to dashboard", lambda: self.navigate("Dashboard"), "dashboard")
+            box.addWidget(back, alignment=Qt.AlignmentFlag.AlignLeft)
+            page_layout.addWidget(frame)
+            page_layout.addStretch()
+            self.pages[title] = page
+        for page in self.pages.values():
+            self.stack.addWidget(page)
+        scroll.setWidget(content)
+        self.scroll = scroll
+        shell.addWidget(scroll, 1)
+        self.navigate("Dashboard")
+
+    def navigate(self, title):
+        self.stack.setCurrentWidget(self.pages[title])
+        self.buttons[title].setChecked(True)
+        self.heading.setText("Storage overview" if title == "Dashboard" else title)
+        self.crumb.setText(f"Workspace   /   {title}")
+        self.scroll.verticalScrollBar().setValue(0)
+        self.setWindowTitle(f"VSpace — {title}")
